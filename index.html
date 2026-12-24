@@ -19,6 +19,7 @@
   legend { width: 100%; text-align: center; padding: 0 0 8px; font-size: .9rem; }
   .grade, .level { position: relative; }
   .grade input, .level input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+  #levels { gap: 6px; }
   .grade span, .level span { display: block; padding: 10px 14px; border: 2px solid var(--line); border-radius: 10px; background: var(--card); }
   .grade input:checked + span, .level input:checked + span { background: var(--main); border-color: var(--main); color: #fff; }
   .grade input:focus-visible + span, .level input:focus-visible + span, button:focus-visible { outline: 3px solid #e09b2d; outline-offset: 2px; }
@@ -52,6 +53,10 @@
   nav button[aria-pressed="true"] { background: var(--main); color: #fff; }
   p, h2 { margin: 0; text-align: center; }
   h2 { font-size: 1.15rem; }
+  #yomi { margin: 0; width: min(100%, 620px); display: grid; gap: 8px; }
+  #yomi div { display: grid; grid-template-columns: 2rem 1fr; gap: 14px; align-items: start; }
+  #yomi dt { background: var(--main); color: #fff; border-radius: 6px; text-align: center; line-height: 2rem; }
+  #yomi dd { margin: 0; display: flex; flex-wrap: wrap; gap: 0 20px; font-family: "Kyokasho", serif; font-size: 1.35rem; line-height: 2rem; }
   .words { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 26px; }
   .words ruby { font-family: "Kyokasho", serif; font-size: 1.9rem; }
   .words rt { font-size: .5em; }
@@ -102,9 +107,14 @@
   </div>
   <fieldset id="levels">
     <label class="level"><input type="radio" name="level" value="0"><span>漢字だけ</span></label>
-    <label class="level"><input type="radio" name="level" value="1"><span>熟語</span></label>
-    <label class="level"><input type="radio" name="level" value="2"><span>熟語と意味</span></label>
+    <label class="level"><input type="radio" name="level" value="1"><span>＋音訓</span></label>
+    <label class="level"><input type="radio" name="level" value="2"><span>＋熟語</span></label>
+    <label class="level"><input type="radio" name="level" value="3"><span>＋意味</span></label>
   </fieldset>
+  <dl id="yomi">
+    <div><dt>音</dt><dd id="on"></dd></div>
+    <div><dt>訓</dt><dd id="kun"></dd></div>
+  </dl>
   <ul id="words" class="words"></ul>
 </section>
 
@@ -154,14 +164,16 @@
   <table id="ranking"><thead><tr><th>順位</th><th class="name">なまえ</th><th>正解</th><th>ミス</th><th>日付</th></tr></thead><tbody></tbody></table>
 </section>
 
-<footer>漢字・熟語データ: KANJIDIC2 / JMdict (EDRDG)、KanjiVG、意味: ウィクショナリー日本語版（いずれも CC BY-SA）　書体: Klee One（OFL）</footer>
+<footer>漢字・熟語データ: KANJIDIC2 / JMdict (EDRDG)、KanjiVG、音訓: ウィキペディア日本語版、意味: ウィクショナリー日本語版（いずれも CC BY-SA）　書体: Klee One（OFL）</footer>
 
 <script src="data.js"></script>
 <script src="words.js"></script>
 <script>
-const CARDS = KANJI.map(([char, grade, strokes, radical, names, words]) => ({
+const CARDS = KANJI.map(([char, grade, strokes, radical, names, words, on, kun]) => ({
   char, grade, strokes, radical,
   names: names.split(' ').filter(Boolean),
+  on: on.split(' ').filter(Boolean),
+  kun: kun.split(' ').filter(Boolean),
   words: words.split(' ').filter(w => WORDS[w]).map(text => {
     const [yomi, meaning] = WORDS[text];
     return { text, yomi: yomi.split('／'), meaning };
@@ -260,7 +272,7 @@ function draw(section, text) {
 /* ---- れんしゅう ---- */
 let deck = [];
 let pos = 0;
-let level = read('kanji-level', 2); // 0: 漢字だけ 1: 熟語 2: 熟語と意味
+let level = read('kanji-show', 3); // 0: 漢字だけ 1: 音訓 2: 熟語 3: 意味 まで出す
 
 // 選んだ学年の漢字を全部まぜる。山札を配り切るまで同じ字は出ない
 function start() {
@@ -273,8 +285,16 @@ function start() {
 function render() {
   const c = deck[pos];
   draw('practice', c.char);
-  $('words').hidden = level === 0 || !c.words.length;
-  $('words').classList.toggle('meanings', level === 2);
+  $('yomi').hidden = level < 1;
+  for (const k of ['on', 'kun']) {
+    $(k).replaceChildren(...(c[k].length ? c[k] : ['なし']).map(y => {
+      const span = document.createElement('span');
+      span.textContent = y.replace('-', '・');
+      return span;
+    }));
+  }
+  $('words').hidden = level < 2 || !c.words.length;
+  $('words').classList.toggle('meanings', level === 3);
   $('words').replaceChildren(...c.words.map(w => {
     const li = document.createElement('li');
     li.innerHTML = `<ruby>${w.text}<rt>${w.yomi[0]}</rt></ruby>`;
@@ -298,7 +318,7 @@ function prev() {
 $('next').addEventListener('click', next);
 $('prev').addEventListener('click', prev);
 all('#levels input').forEach(i => { i.checked = +i.value === level; });
-$('levels').addEventListener('change', e => { level = +e.target.value; write('kanji-level', level); render(); });
+$('levels').addEventListener('change', e => { level = +e.target.value; write('kanji-show', level); render(); });
 document.addEventListener('keydown', e => {
   if (tab !== 'practice' || e.target.type === 'radio') return;
   if (e.key === 'ArrowRight') next();
@@ -316,36 +336,97 @@ function stopTimer() { clearInterval(timer); }
 const normalize = s => s.normalize('NFKC').replace(/\s/g, '')
   .replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60));
 
+// 効果音は音声ファイルを使わず、その場で鳴らす
+let audio = null;
+function tone(type, freq, delay, length, volume) {
+  const t = audio.currentTime + delay;
+  const osc = audio.createOscillator();
+  const gain = audio.createGain();
+  osc.type = type;
+  osc.frequency.value = freq;
+  gain.gain.setValueAtTime(0, t);
+  gain.gain.linearRampToValueAtTime(volume, t + 0.01);
+  if (type === 'sine') gain.gain.exponentialRampToValueAtTime(0.001, t + length); // 余韻をつけて消える
+  else {
+    gain.gain.setValueAtTime(volume, t + length - 0.03);
+    gain.gain.linearRampToValueAtTime(0, t + length);
+  }
+  osc.connect(gain).connect(audio.destination);
+  osc.start(t);
+  osc.stop(t + length);
+}
+function playTones(...tones) {
+  try {
+    audio ??= new AudioContext();
+    if (audio.state !== 'running') audio.resume().catch(() => {});
+    tones.forEach(t => tone(...t));
+  } catch {} // 音が出せない環境でもゲームは続ける
+}
+function sound(ok) {
+  if (ok) playTones(['sine', 1318.5, 0, 0.35, 0.3], ['sine', 1046.5, 0.16, 0.5, 0.3]); // ピンポン
+  else playTones(['sawtooth', 130, 0, 0.25, 0.15]); // ブー
+}
+function beep() { playTones(['sine', 880, 0, 0.15, 0.2]); } // カウントダウンの「ピッ」
+
 function play(type) {
   const g = GAMES[type];
-  game = { type, cards: shuffle(g.cards()), i: 0, right: 0, misses: [], end: performance.now() + SECONDS * 1000 };
+  game = { type, cards: shuffle(g.cards()), i: 0, right: 0, misses: [], end: 0 };
   gameView('play');
   $('question').textContent = g.question;
   $('answer').inputMode = g.inputmode;
   $('answer').value = '';
   $('feedback').textContent = '';
   $('note').textContent = '';
-  ask();
-  $('answer').focus();
+  showPoints();
+  showTime(SECONDS * 1000);
+  $('answer').focus(); // スマホでキーボードが出るよう、ボタンを押した時点で入力欄を選ぶ
+  countdown();
+}
+// 3・2・1 のあとに1問目を出し、そこから時間を計る
+function countdown() {
+  let n = 3;
+  const step = () => {
+    if (n === 0) return begin();
+    draw('play', String(n--));
+    beep();
+  };
+  waiting(true);
   stopTimer();
+  timer = setInterval(step, 1000);
+  step();
+}
+function waiting(on) {
+  all('#answerForm button').forEach(b => { b.disabled = on; });
+}
+function begin() {
+  stopTimer();
+  waiting(false);
+  $('answer').value = '';
+  game.end = performance.now() + SECONDS * 1000;
+  ask();
   timer = setInterval(tick, 100);
   tick();
 }
+function showPoints() { $('points').textContent = `正解 ${game.right}問`; }
 function ask() {
   draw('play', game.cards[game.i].text);
-  $('points').textContent = `正解 ${game.right}問`;
+  showPoints();
 }
 function tick() {
   const left = Math.max(0, game.end - performance.now());
+  showTime(left);
+  if (!left) finish();
+}
+function showTime(left) {
   $('time').textContent = `のこり ${Math.ceil(left / 1000)}秒`;
   $('time').classList.toggle('low', left <= 10000);
   $('bar').firstChild.style.width = left / SECONDS / 10 + '%';
-  if (!left) finish();
 }
 function answer(value) {
   const g = GAMES[game.type];
   const c = game.cards[game.i];
   const ok = g.check(c, value);
+  sound(ok);
   if (ok) game.right++; else game.misses.push(c);
   $('feedback').className = ok ? 'ok' : 'ng';
   $('feedback').textContent = `${ok ? '○' : '×'} ${c.text} は ${g.answer(c)}`;
