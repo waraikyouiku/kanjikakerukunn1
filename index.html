@@ -431,7 +431,7 @@ function render() {
   $('prev').disabled = pos === 0;
   $('next').textContent = pos === deck.length - 1 ? 'もういちど' : 'つぎの漢字';
 }
-/* ---- 書き順（中学の漢字） ---- */
+/* ---- 書き順 ---- */
 let order = null; // 表示中の書き順 { paths, n: 何画目まで書いたか }
 let orderTimer = 0;
 // データが大きいので、はじめて使うときに読みこむ
@@ -454,7 +454,7 @@ function closeOrder() {
   $('orderSvg')?.remove();
   $('kanji').style.visibility = '';
   $('order').hidden = true;
-  $('orderOpen').hidden = deck[pos].grade !== 7;
+  $('orderOpen').hidden = false;
   $('orderOpen').textContent = '書き順を見る';
 }
 async function openOrder() {
