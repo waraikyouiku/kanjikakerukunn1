@@ -29,7 +29,7 @@
   #grades .grade span { padding: 5px 2px; text-align: center; line-height: 1.25; }
   #grades small { display: block; font-size: .8rem; }
   .quick { grid-column: 1 / -1; display: flex; justify-content: center; gap: 8px; }
-  .quick button { font-size: .9rem; padding: 6px 16px; min-height: 44px; }
+  .quick button { font-size: .9rem; padding: 6px clamp(8px, 3.5vw, 16px); min-height: 44px; }
   /* 漢字ノートのマス */
   #box {
     width: min(86vw, 46vh, 420px); aspect-ratio: 1; container-type: inline-size;
@@ -155,6 +155,7 @@
     <button type="button" data-range="1234567">ぜんぶ</button>
     <button type="button" data-range="123456">小学校</button>
     <button type="button" data-range="7">中学</button>
+    <button type="button" data-range="cd">高校</button>
   </div>
 </fieldset>
 
@@ -338,7 +339,7 @@ function shuffle(a) {
 // id は保存に使う1文字。中学は4つの級がそろうと「7」にまとめる（級で分ける前の設定や記録もそのまま使える）
 const RANGES = [
   ...[1, 2, 3, 4, 5, 6].map(g => ({ id: `${g}`, name: `${g}年`, kanken: `${11 - g}` })),
-  ...['4', '3', '準2', '2'].map((kanken, i) => ({ id: 'abcd'[i], name: '中学', kanken })),
+  ...['4', '3', '準2', '2'].map((kanken, i) => ({ id: 'abcd'[i], name: i < 2 ? '中学' : '中・高', kanken })), // 準2級と2級は中学で読みを習い、高校で書けるようにする
 ];
 const checks = () => all('#grades input');
 const rangeKey = () => checks().filter(i => i.checked).map(i => i.value).join('').replace('abcd', '7');
@@ -348,7 +349,7 @@ const pool = () => {
   const levels = RANGES.filter(r => ids.includes(r.id)).map(r => r.kanken);
   return CARDS.filter(c => levels.includes(c.kanken));
 };
-const gradeName = g => g === 7 ? '中学' : `${g}年`;
+const rangeName = c => RANGES.find(r => r.kanken === c.kanken).name;
 const gradeLabel = () => rangeKey() === '1234567' ? '全範囲' : [...rangeKey()].map(id =>
   id === '7' ? '中学' : id < '7' ? `${id}年` : `漢検${RANGES.find(r => r.id === id).kanken}級`).join('・');
 
@@ -444,7 +445,7 @@ function render() {
     li.append(span);
     return li;
   }));
-  $('info').textContent = `${gradeName(c.grade)}${c.grade === 7 ? '' : '生'}の漢字` + (picked ? '' : `　${pos + 1} / ${deck.length}字`);
+  $('info').textContent = `${rangeName(c)}${c.grade === 7 ? '' : '生'}の漢字` + (picked ? '' : `　${pos + 1} / ${deck.length}字`);
   $('kanken').textContent = `漢検 ${c.kanken}級`;
   $('prev').textContent = picked ? 'さがすへ' : 'もどる';
   $('prev').disabled = !picked && pos === 0;
@@ -581,7 +582,7 @@ function search() {
     : '見つかりませんでした。漢字1字の読みを、ひらがなで入れてみてください。';
   $('results').replaceChildren(...hits.map(c => {
     const li = document.createElement('li');
-    li.innerHTML = `<button type="button"><b>${c.char}</b><small>${gradeName(c.grade)}</small><small>${c.kanken}級</small></button>`;
+    li.innerHTML = `<button type="button"><b>${c.char}</b><small>${rangeName(c)}</small><small>${c.kanken}級</small></button>`;
     li.firstChild.addEventListener('click', () => {
       picked = c;
       $('grades').hidden = false;
