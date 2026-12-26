@@ -65,11 +65,40 @@
   .words.meanings ruby { text-align: center; }
   .words span { font-size: .95rem; line-height: 1.6; }
   .words:not(.meanings) span { display: none; }
+  .words.hide li { cursor: pointer; }
+  .words.hide li:not(.open) rt { visibility: hidden; }
+  .words.hide li:not(.open) ruby { border-bottom: 2px dashed var(--main); }
+  #yomiTools { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 14px; font-size: .9rem; }
+  #yomiTools button { font-size: 1rem; padding: 8px 18px; min-height: 44px; }
+  /* 書きモード */
+  #box { position: relative; }
+  #pad { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+  #prompt { display: grid; gap: 4px; justify-items: center; width: min(100%, 560px); }
+  #promptWord { font-family: "Kyokasho", serif; font-size: 2.2rem; line-height: 1.2; }
+  #promptYomi { font-size: 1.2rem; font-weight: bold; }
+  #promptNote { font-size: .9rem; line-height: 1.5; }
+  .sheets { display: flex; justify-content: center; gap: 12px; }
+  .sheets figure { margin: 0; display: grid; gap: 4px; justify-items: center; }
+  .sheets figcaption { font-size: .85rem; }
+  #game .writing #box { width: min(80vw, 38vh, 320px); }
+  #game .writing.checking #box, #model { width: min(43vw, 38vh, 320px); }
+  #model {
+    aspect-ratio: 1; container-type: inline-size; display: grid; place-items: center; border: 3px solid var(--main);
+    background:
+      linear-gradient(var(--guide), var(--guide)) center / 1px 100% no-repeat,
+      linear-gradient(var(--guide), var(--guide)) center / 100% 1px no-repeat,
+      var(--card);
+  }
+  #model span { font-family: "Kyokasho", serif; font-size: 80cqw; line-height: 1; }
+  #writeForm, #judgeForm { flex-wrap: wrap; justify-content: center; gap: 8px; }
+  #writeForm button, #judgeForm button { padding: 12px 18px; }
   .status { width: min(86vw, 420px); display: flex; justify-content: space-between; font-size: 1.15rem; font-variant-numeric: tabular-nums; }
   .status .low { color: #b3261e; font-weight: bold; }
   #bar { width: min(86vw, 420px); height: 10px; border-radius: 5px; background: var(--line); overflow: hidden; }
   #bar div { height: 100%; background: var(--main); }
   #game #box { width: min(60vw, 32vh, 280px); }
+  #pad { display: none; }
+  #game .writing #pad { display: block; }
   form { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
   input[type=text] { font: inherit; font-size: 1.3rem; width: 220px; padding: 10px 12px; border: 2px solid var(--main); border-radius: 12px; background: var(--card); color: var(--ink); }
   #feedback { min-height: 1.6em; font-size: 1.1rem; }
@@ -115,6 +144,10 @@
     <div><dt>音</dt><dd id="on"></dd></div>
     <div><dt>訓</dt><dd id="kun"></dd></div>
   </dl>
+  <div id="yomiTools">
+    <button id="yomiToggle" type="button"></button>
+    <span id="yomiHint">熟語をタップすると、1つずつ見られます</span>
+  </div>
   <ul id="words" class="words"></ul>
 </section>
 
@@ -125,14 +158,34 @@
       <button type="button" class="main" data-play="radical">部首モード</button>
       <button type="button" class="main" data-play="strokes">画数モード</button>
       <button type="button" class="main" data-play="reading">読みモード</button>
+      <button type="button" class="main" data-play="write">書きモード</button>
     </div>
-    <p>答えを打って Enter。間違えても次の問題へ進みます。</p>
+    <p>部首・画数・読みは、答えを打って Enter。間違えても次の問題へ進みます。</p>
+    <p>書きは、指やペンやマウスでマスに書き、お手本と見くらべて自分で○×をつけます（見くらべている間は時間が止まります）。</p>
   </section>
   <section id="play">
     <div class="status"><span id="points"></span><span id="time"></span></div>
     <div id="bar"><div></div></div>
-    <div class="slot"></div>
+    <div id="prompt">
+      <p id="promptWord"></p>
+      <p id="promptYomi"></p>
+      <p id="promptNote"></p>
+    </div>
+    <div class="sheets">
+      <figure><div class="slot"></div><figcaption id="mineLabel">あなたの字</figcaption></figure>
+      <figure id="modelSheet"><div id="model"><span></span></div><figcaption>お手本</figcaption></figure>
+    </div>
     <p id="question"></p>
+    <div id="writeForm" class="buttons">
+      <button id="undo" type="button">1画もどす</button>
+      <button id="erase" type="button">ぜんぶ消す</button>
+      <button id="reveal" type="button" class="main">答えを見る</button>
+      <button id="writePass" type="button">パス</button>
+    </div>
+    <div id="judgeForm" class="buttons">
+      <button id="judgeOk" type="button" class="main">○ 書けた</button>
+      <button id="judgeNg" type="button">× まちがえた</button>
+    </div>
     <form id="answerForm">
       <input id="answer" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-labelledby="question">
       <button class="main">答える</button>
@@ -159,6 +212,7 @@
     <button type="button" data-rank="radical">部首</button>
     <button type="button" data-rank="strokes">画数</button>
     <button type="button" data-rank="reading">読み</button>
+    <button type="button" data-rank="write">書き</button>
   </div>
   <p id="rankInfo"></p>
   <table id="ranking"><thead><tr><th>順位</th><th class="name">なまえ</th><th>正解</th><th>ミス</th><th>日付</th></tr></thead><tbody></tbody></table>
@@ -200,6 +254,13 @@ const GAMES = {
     // 同じ熟語が別の漢字の欄にもあるので、1回だけ出す
     cards: () => [...new Map(pool().flatMap(c => c.words).map(w => [w.text, w])).values()],
     check: (w, a) => w.yomi.includes(a),
+    answer: w => w.yomi[0],
+  },
+  write: {
+    title: '書きモード', question: '□に入る漢字を書こう', draw: true,
+    // 1字につき、その字を使う熟語を1つ選んで出す
+    cards: () => pool().filter(c => c.words.length)
+      .map(c => ({ ...c.words[Math.floor(Math.random() * c.words.length)], char: c.char })),
     answer: w => w.yomi[0],
   },
 };
@@ -265,13 +326,14 @@ all('[data-tab]').forEach(b => b.addEventListener('click', () => {
 function draw(section, text) {
   document.querySelector(`#${section} .slot`).append($('box'));
   $('box').classList.toggle('word', [...text].length > 1);
-  $('kanji').style.fontSize = 80 / [...text].length + 'cqw';
+  $('kanji').style.fontSize = 80 / ([...text].length || 1) + 'cqw';
   $('kanji').textContent = text;
 }
 
 /* ---- れんしゅう ---- */
 let deck = [];
 let pos = 0;
+let hideYomi = read('kanji-hide-yomi', false); // 熟語の読みをかくす
 let level = read('kanji-show', 3); // 0: 漢字だけ 1: 音訓 2: 熟語 3: 意味 まで出す
 
 // 選んだ学年の漢字を全部まぜる。山札を配り切るまで同じ字は出ない
@@ -295,9 +357,13 @@ function render() {
   }
   $('words').hidden = level < 2 || !c.words.length;
   $('words').classList.toggle('meanings', level === 3);
+  $('yomiTools').hidden = $('words').hidden;
+  showYomi();
   $('words').replaceChildren(...c.words.map(w => {
     const li = document.createElement('li');
     li.innerHTML = `<ruby>${w.text}<rt>${w.yomi[0]}</rt></ruby>`;
+    if (w.text.length > 4) li.firstChild.style.fontSize = 7.6 / w.text.length + 'rem'; // 長い語は枠におさまる大きさに
+    li.addEventListener('click', () => li.classList.toggle('open'));
     const span = document.createElement('span');
     span.textContent = w.meaning;
     li.append(span);
@@ -307,6 +373,17 @@ function render() {
   $('prev').disabled = pos === 0;
   $('next').textContent = pos === deck.length - 1 ? 'もういちど' : 'つぎの漢字';
 }
+function showYomi() {
+  $('words').classList.toggle('hide', hideYomi);
+  $('yomiToggle').textContent = hideYomi ? '読みを見る' : '読みをかくす';
+  $('yomiHint').hidden = !hideYomi;
+}
+$('yomiToggle').addEventListener('click', () => {
+  hideYomi = !hideYomi;
+  write('kanji-hide-yomi', hideYomi);
+  all('#words li').forEach(li => li.classList.remove('open'));
+  showYomi();
+});
 function next() {
   if (pos === deck.length - 1) return start();
   pos++;
@@ -370,16 +447,22 @@ function beep() { playTones(['sine', 880, 0, 0.15, 0.2]); } // カウントダ�
 
 function play(type) {
   const g = GAMES[type];
-  game = { type, cards: shuffle(g.cards()), i: 0, right: 0, misses: [], end: 0 };
+  game = { type, cards: shuffle(g.cards()), i: 0, right: 0, misses: [], end: 0, left: 0 };
   gameView('play');
   $('question').textContent = g.question;
-  $('answer').inputMode = g.inputmode;
+  $('play').classList.toggle('writing', !!g.draw);
+  $('answerForm').hidden = !!g.draw;
+  $('prompt').hidden = !g.draw;
+  for (const id of ['promptWord', 'promptYomi', 'promptNote']) $(id).textContent = '';
+  checking(false);
+  clearPad();
+  $('answer').inputMode = g.inputmode ?? 'text';
   $('answer').value = '';
   $('feedback').textContent = '';
   $('note').textContent = '';
   showPoints();
   showTime(SECONDS * 1000);
-  $('answer').focus(); // スマホでキーボードが出るよう、ボタンを押した時点で入力欄を選ぶ
+  if (!g.draw) $('answer').focus(); // スマホでキーボードが出るよう、ボタンを押した時点で入力欄を選ぶ
   countdown();
 }
 // 3・2・1 のあとに1問目を出し、そこから時間を計る
@@ -396,21 +479,32 @@ function countdown() {
   step();
 }
 function waiting(on) {
-  all('#answerForm button').forEach(b => { b.disabled = on; });
+  all('#answerForm button, #writeForm button').forEach(b => { b.disabled = on; });
 }
 function begin() {
   stopTimer();
   waiting(false);
   $('answer').value = '';
-  game.end = performance.now() + SECONDS * 1000;
   ask();
+  resume(SECONDS * 1000);
+}
+function resume(left) {
+  game.end = performance.now() + left;
   timer = setInterval(tick, 100);
   tick();
 }
 function showPoints() { $('points').textContent = `正解 ${game.right}問`; }
 function ask() {
-  draw('play', game.cards[game.i].text);
+  const c = game.cards[game.i];
   showPoints();
+  if (!GAMES[game.type].draw) return draw('play', c.text);
+  const blank = s => s.replaceAll(c.char, '□');
+  draw('play', '');
+  clearPad();
+  checking(false);
+  $('promptWord').textContent = blank(c.text);
+  $('promptYomi').textContent = c.yomi[0];
+  $('promptNote').textContent = blank(c.meaning);
 }
 function tick() {
   const left = Math.max(0, game.end - performance.now());
@@ -423,16 +517,18 @@ function showTime(left) {
   $('bar').firstChild.style.width = left / SECONDS / 10 + '%';
 }
 function answer(value) {
+  judge(GAMES[game.type].check(game.cards[game.i], value));
+  if (!$('play').hidden) $('answer').focus();
+}
+function judge(ok) {
   const g = GAMES[game.type];
   const c = game.cards[game.i];
-  const ok = g.check(c, value);
   sound(ok);
   if (ok) game.right++; else game.misses.push(c);
   $('feedback').className = ok ? 'ok' : 'ng';
   $('feedback').textContent = `${ok ? '○' : '×'} ${c.text} は ${g.answer(c)}`;
-  $('note').textContent = c.meaning ?? '';
+  $('note').textContent = g.draw ? '' : c.meaning ?? ''; // 書きは問題といっしょに意味を出している
   $('answer').value = '';
-  $('answer').focus();
   if (++game.i === game.cards.length) return finish();
   ask();
 }
@@ -468,6 +564,77 @@ $('answerForm').addEventListener('submit', e => {
 });
 $('pass').addEventListener('click', () => answer(''));
 $('again').addEventListener('click', () => gameView('menu'));
+
+/* ---- 書きモード ---- */
+const pad = document.createElement('canvas');
+pad.id = 'pad';
+pad.width = pad.height = 640;
+$('box').append(pad);
+const pen = pad.getContext('2d');
+let strokes = []; // 1画 = 点の配列
+let stroke = null; // いま書いている画
+const canWrite = () => tab === 'game' && !$('play').hidden && game?.end && GAMES[game.type].draw && $('judgeForm').hidden;
+
+function paint() {
+  pen.clearRect(0, 0, pad.width, pad.height);
+  pen.lineWidth = 26;
+  pen.lineCap = pen.lineJoin = 'round';
+  pen.strokeStyle = pen.fillStyle = '#22302a';
+  for (const points of strokes) {
+    pen.beginPath();
+    pen.moveTo(...points[0]);
+    points.forEach(p => pen.lineTo(...p)); // 点だけの画も、同じ場所への線として丸く残る
+    pen.stroke();
+  }
+}
+function clearPad() { strokes = []; stroke = null; paint(); }
+function point(e) {
+  const r = pad.getBoundingClientRect();
+  return [(e.clientX - r.left) / r.width * pad.width, (e.clientY - r.top) / r.height * pad.height];
+}
+pad.addEventListener('pointerdown', e => {
+  if (stroke || e.button || !canWrite()) return; // 2本目の指や手のひらでは書かない
+  e.preventDefault();
+  try { pad.setPointerCapture(e.pointerId); } catch {}
+  stroke = { id: e.pointerId, points: [point(e)] };
+  strokes.push(stroke.points);
+  paint();
+});
+pad.addEventListener('pointermove', e => {
+  if (stroke?.id !== e.pointerId) return;
+  stroke.points.push(point(e));
+  paint();
+});
+for (const type of ['pointerup', 'pointercancel']) {
+  pad.addEventListener(type, e => { if (stroke?.id === e.pointerId) stroke = null; });
+}
+function checking(on) {
+  $('play').classList.toggle('checking', on);
+  $('modelSheet').hidden = $('mineLabel').hidden = !on;
+  $('judgeForm').hidden = !on;
+  $('writeForm').hidden = on || !GAMES[game.type].draw;
+}
+// お手本を出し、○×をつけるまで時間を止める
+function reveal() {
+  stopTimer();
+  stroke = null;
+  const c = game.cards[game.i];
+  game.left = Math.max(1, game.end - performance.now());
+  $('promptWord').textContent = c.text;
+  $('model').firstChild.textContent = c.char;
+  $('feedback').textContent = '';
+  checking(true);
+}
+function selfJudge(ok) {
+  judge(ok);
+  if (!$('play').hidden) resume(game.left);
+}
+$('undo').addEventListener('click', () => { stroke = null; strokes.pop(); paint(); });
+$('erase').addEventListener('click', clearPad);
+$('reveal').addEventListener('click', reveal);
+$('writePass').addEventListener('click', () => judge(false));
+$('judgeOk').addEventListener('click', () => selfJudge(true));
+$('judgeNg').addEventListener('click', () => selfJudge(false));
 
 /* ---- ランキング（ゲームと学年の組み合わせごとに上位10件） ---- */
 let rankType = 'radical';
