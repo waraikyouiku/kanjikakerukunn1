@@ -39,6 +39,7 @@
     font-family: "Kyokasho", "UD Digi Kyokasho N-R", "YuKyokasho", serif;
   }
   #info { margin: 0; font-variant-numeric: tabular-nums; }
+  #kanken { padding: 4px 16px; border-radius: 999px; background: var(--main); color: #fff; font-weight: bold; }
   .buttons { display: flex; gap: 12px; }
   button {
     font: inherit; font-size: 1.15rem; padding: 14px 24px; min-height: 52px; cursor: pointer;
@@ -129,6 +130,7 @@
 
 <section id="practice">
   <div class="slot"><div id="box"><div id="kanji" aria-live="polite"></div></div></div>
+  <p id="kanken"></p>
   <p id="info"></p>
   <div class="buttons">
     <button id="prev" type="button">もどる</button>
@@ -223,8 +225,8 @@
 <script src="data.js"></script>
 <script src="words.js"></script>
 <script>
-const CARDS = KANJI.map(([char, grade, strokes, radical, names, words, on, kun]) => ({
-  char, grade, strokes, radical,
+const CARDS = KANJI.map(([char, grade, strokes, radical, names, words, on, kun, kanken]) => ({
+  char, grade, strokes, radical, kanken,
   names: names.split(' ').filter(Boolean),
   on: on.split(' ').filter(Boolean),
   kun: kun.split(' ').filter(Boolean),
@@ -370,6 +372,7 @@ function render() {
     return li;
   }));
   $('info').textContent = `${gradeName(c.grade)}${c.grade === 7 ? '' : '生'}の漢字　${pos + 1} / ${deck.length}字`;
+  $('kanken').textContent = `漢検 ${c.kanken}級`;
   $('prev').disabled = pos === 0;
   $('next').textContent = pos === deck.length - 1 ? 'もういちど' : 'つぎの漢字';
 }
