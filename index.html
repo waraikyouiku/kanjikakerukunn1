@@ -62,9 +62,10 @@
   p, h2 { margin: 0; text-align: center; }
   h2 { font-size: 1.15rem; }
   #yomi { margin: 0; width: min(100%, 620px); display: grid; gap: 8px; }
-  #yomi div { display: grid; grid-template-columns: 2rem 1fr; gap: 14px; align-items: start; }
+  #yomi div { display: grid; grid-template-columns: 3rem 1fr; gap: 14px; align-items: start; }
   #yomi dt { background: var(--main); color: #fff; border-radius: 6px; text-align: center; line-height: 2rem; }
   #yomi dd { margin: 0; display: flex; flex-wrap: wrap; gap: 0 20px; font-family: "Kyokasho", serif; font-size: 1.35rem; line-height: 2rem; }
+  #yomi #busyu { font-family: inherit; font-size: 1.1rem; }
   .words { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 26px; }
   .words ruby { font-family: "Kyokasho", serif; font-size: 1.9rem; }
   .words rt { font-size: .5em; }
@@ -78,6 +79,15 @@
   .words.hide li:not(.open) ruby { border-bottom: 2px dashed var(--main); }
   #yomiTools { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 14px; font-size: .9rem; }
   #yomiTools button { font-size: 1rem; padding: 8px 18px; min-height: 44px; }
+  /* 書き順 */
+  #orderOpen, #order button { font-size: 1rem; padding: 8px 18px; min-height: 44px; }
+  #order { display: grid; gap: 8px; justify-items: center; }
+  #orderSvg { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; }
+  #orderSvg path { fill: none; stroke: var(--line); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+  #orderSvg .done { stroke: var(--ink); }
+  #orderSvg .now { stroke: #c8371b; stroke-dasharray: 1; animation: stroke .6s ease-in-out; }
+  @keyframes stroke { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+  @media (prefers-reduced-motion: reduce) { #orderSvg .now { animation: none; } }
   /* 書きモード */
   #box { position: relative; }
   #pad { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
@@ -143,6 +153,18 @@
 
 <section id="practice">
   <div class="slot"><div id="box"><div id="kanji" aria-live="polite"></div></div></div>
+  <button id="orderOpen" type="button">書き順を見る</button>
+  <div id="order">
+    <div class="buttons">
+      <button id="orderBack" type="button">1画もどす</button>
+      <button id="orderNext" class="main" type="button">1画すすむ</button>
+    </div>
+    <p id="orderCount" aria-live="polite"></p>
+    <div class="buttons">
+      <button id="orderPlay" type="button">つづけて見る</button>
+      <button id="orderClose" type="button">とじる</button>
+    </div>
+  </div>
   <p id="kanken"></p>
   <p id="info"></p>
   <div class="buttons">
@@ -151,11 +173,12 @@
   </div>
   <fieldset id="levels">
     <label class="level"><input type="radio" name="level" value="0"><span>漢字だけ</span></label>
-    <label class="level"><input type="radio" name="level" value="1"><span>＋音訓</span></label>
+    <label class="level"><input type="radio" name="level" value="1"><span>＋部首・音訓</span></label>
     <label class="level"><input type="radio" name="level" value="2"><span>＋熟語</span></label>
     <label class="level"><input type="radio" name="level" value="3"><span>＋意味</span></label>
   </fieldset>
   <dl id="yomi">
+    <div><dt>部首</dt><dd id="busyu"></dd></div>
     <div><dt>音</dt><dd id="on"></dd></div>
     <div><dt>訓</dt><dd id="kun"></dd></div>
   </dl>
@@ -337,6 +360,7 @@ $('grades').addEventListener('change', e => {
 /* ---- 画面の切りかえ ---- */
 let tab = 'practice';
 function show(name) {
+  closeOrder();
   tab = name;
   for (const t of ['practice', 'game', 'rank']) $(t).hidden = t !== name;
   all('[data-tab]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tab === name));
@@ -377,6 +401,7 @@ function start() {
 }
 function render() {
   const c = deck[pos];
+  closeOrder();
   draw('practice', c.char);
   $('yomi').hidden = level < 1;
   for (const k of ['on', 'kun']) {
@@ -386,6 +411,7 @@ function render() {
       return span;
     }));
   }
+  $('busyu').textContent = c.radical ? `${c.radical}（${c.names.join('・')}）` : '辞典によって分かれます';
   $('words').hidden = level < 2 || !c.words.length;
   $('words').classList.toggle('meanings', level === 3);
   $('yomiTools').hidden = $('words').hidden;
@@ -405,6 +431,75 @@ function render() {
   $('prev').disabled = pos === 0;
   $('next').textContent = pos === deck.length - 1 ? 'もういちど' : 'つぎの漢字';
 }
+/* ---- 書き順（中学の漢字） ---- */
+let order = null; // 表示中の書き順 { paths, n: 何画目まで書いたか }
+let orderTimer = 0;
+// データが大きいので、はじめて使うときに読みこむ
+let strokesReady = null;
+const loadStrokes = () => strokesReady ??= new Promise((ok, ng) => {
+  const s = document.createElement('script');
+  s.src = 'strokes.js';
+  s.onload = ok;
+  s.onerror = () => { s.remove(); strokesReady = null; ng(); };
+  document.head.append(s);
+});
+function stopOrder() {
+  clearInterval(orderTimer);
+  orderTimer = 0;
+  $('orderPlay').textContent = 'つづけて見る';
+}
+function closeOrder() {
+  stopOrder();
+  order = null;
+  $('orderSvg')?.remove();
+  $('kanji').style.visibility = '';
+  $('order').hidden = true;
+  $('orderOpen').hidden = deck[pos].grade !== 7;
+  $('orderOpen').textContent = '書き順を見る';
+}
+async function openOrder() {
+  const c = deck[pos];
+  try { await loadStrokes(); } catch {
+    $('orderOpen').textContent = '読みこめませんでした。もう一度';
+    return;
+  }
+  if (deck[pos] !== c || tab !== 'practice' || order) return; // 待つ間に別の字へ進んだ
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.id = 'orderSvg';
+  svg.setAttribute('viewBox', '0 0 109 109');
+  svg.innerHTML = STROKES[c.char].split('|').map(d => `<path d="${d}" pathLength="1"/>`).join('');
+  svg.addEventListener('click', () => { stopOrder(); stepOrder(1); });
+  $('box').append(svg);
+  $('kanji').style.visibility = 'hidden';
+  $('orderOpen').hidden = true;
+  $('order').hidden = false;
+  order = { paths: [...svg.children], n: 0 };
+  stepOrder(1);
+}
+function stepOrder(d) {
+  const { paths } = order;
+  order.n = Math.min(paths.length, Math.max(0, order.n + d));
+  const { n } = order;
+  // いま書いた1画は赤。重なってもかくれないように、いちばん上に描く
+  paths.forEach((p, i) => p.setAttribute('class', i < n - 1 ? 'done' : i === n - 1 ? 'now' : ''));
+  $('orderSvg').append(...paths.slice(n), ...paths.slice(0, n));
+  $('orderCount').textContent = `${n} / ${paths.length}画`;
+  $('orderBack').disabled = n === 0;
+  $('orderNext').disabled = n === paths.length;
+  if (n === paths.length) stopOrder();
+}
+$('orderOpen').addEventListener('click', openOrder);
+$('orderClose').addEventListener('click', closeOrder);
+$('orderNext').addEventListener('click', () => { stopOrder(); stepOrder(1); });
+$('orderBack').addEventListener('click', () => { stopOrder(); stepOrder(-1); });
+$('orderPlay').addEventListener('click', () => {
+  if (orderTimer) return stopOrder();
+  if (order.n === order.paths.length) order.n = 0; // 書き終わっていたら最初から
+  orderTimer = setInterval(() => stepOrder(1), 900);
+  $('orderPlay').textContent = 'とめる';
+  stepOrder(1);
+});
+
 function showYomi() {
   $('words').classList.toggle('hide', hideYomi);
   $('yomiToggle').textContent = hideYomi ? '読みを見る' : '読みをかくす';
