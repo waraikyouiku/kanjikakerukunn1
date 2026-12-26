@@ -21,6 +21,8 @@
 
 ## 漢検の級について
 
+出題範囲は、小学校は学年（＝級）ごと、中学は漢検の級ごとに選べます。「中学」を押してから、いらない級を外すと「4級だけ」のような練習もできます。
+
 小学校の漢字は10級（1年）〜5級（6年）、中学の1110字は4級313字・3級284字・準2級328字・2級185字に分かれます。
 級は、日本漢字能力検定協会の[級別漢字表](https://www.kanken.or.jp/kanken/outline/data/outline_degree_national_list.pdf)に、[2020年度の級の変更](https://www.kanken.or.jp/kanken/outline/data/alterclassofkanji2020.pdf)を反映したものです。このアプリは協会の公式のものではありません。
 

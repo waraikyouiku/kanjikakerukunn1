@@ -23,6 +23,13 @@
   .grade span, .level span { display: block; padding: 10px 14px; border: 2px solid var(--line); border-radius: 10px; background: var(--card); }
   .grade input:checked + span, .level input:checked + span { background: var(--main); border-color: var(--main); color: #fff; }
   .grade input:focus-visible + span, .level input:focus-visible + span, button:focus-visible { outline: 3px solid #e09b2d; outline-offset: 2px; }
+  #grades { width: min(100%, 460px); display: grid; grid-template-columns: repeat(12, 1fr); gap: 6px; }
+  #grades .grade { grid-column: span 2; }
+  #grades .grade:nth-last-of-type(-n+4) { grid-column: span 3; }
+  #grades .grade span { padding: 5px 2px; text-align: center; line-height: 1.25; }
+  #grades small { display: block; font-size: .8rem; }
+  .quick { grid-column: 1 / -1; display: flex; justify-content: center; gap: 8px; }
+  .quick button { font-size: .9rem; padding: 6px 16px; min-height: 44px; }
   /* 漢字ノートのマス */
   #box {
     width: min(86vw, 46vh, 420px); aspect-ratio: 1; container-type: inline-size;
@@ -126,7 +133,13 @@
   <button type="button" data-tab="game">ゲーム</button>
   <button type="button" data-tab="rank">ランキング</button>
 </nav>
-<fieldset id="grades"><legend>出題範囲</legend></fieldset>
+<fieldset id="grades"><legend>出題範囲（下の数字は漢検の級）</legend>
+  <div class="quick">
+    <button type="button" data-range="1234567">ぜんぶ</button>
+    <button type="button" data-range="123456">小学校</button>
+    <button type="button" data-range="7">中学</button>
+  </div>
+</fieldset>
 
 <section id="practice">
   <div class="slot"><div id="box"><div id="kanji" aria-live="polite"></div></div></div>
@@ -284,25 +297,41 @@ function shuffle(a) {
   return a;
 }
 
-/* ---- 学年 ---- */
-const selected = () => all('#grades input').filter(i => i.checked).map(i => +i.value);
-const pool = () => { const g = selected(); return CARDS.filter(c => g.includes(c.grade)); };
+/* ---- 出題範囲（小学校は学年ごと、中学は漢検の級ごと） ---- */
+// id は保存に使う1文字。中学は4つの級がそろうと「7」にまとめる（級で分ける前の設定や記録もそのまま使える）
+const RANGES = [
+  ...[1, 2, 3, 4, 5, 6].map(g => ({ id: `${g}`, name: `${g}年`, kanken: `${11 - g}` })),
+  ...['4', '3', '準2', '2'].map((kanken, i) => ({ id: 'abcd'[i], name: '中学', kanken })),
+];
+const checks = () => all('#grades input');
+const rangeKey = () => checks().filter(i => i.checked).map(i => i.value).join('').replace('abcd', '7');
+const choose = key => { const ids = key.replace('7', 'abcd'); checks().forEach(i => { i.checked = ids.includes(i.value); }); };
+const pool = () => {
+  const ids = rangeKey().replace('7', 'abcd');
+  const levels = RANGES.filter(r => ids.includes(r.id)).map(r => r.kanken);
+  return CARDS.filter(c => levels.includes(c.kanken));
+};
 const gradeName = g => g === 7 ? '中学' : `${g}年`;
-const gradeLabel = () => { const g = selected(); return g.length === 7 ? '全範囲' : g.map(gradeName).join('・'); };
+const gradeLabel = () => rangeKey() === '1234567' ? '全範囲' : [...rangeKey()].map(id =>
+  id === '7' ? '中学' : id < '7' ? `${id}年` : `漢検${RANGES.find(r => r.id === id).kanken}級`).join('・');
 
-const saved = read('kanji-grades', []).map(Number);
-for (let g = 1; g <= 7; g++) {
+for (const r of RANGES) {
   const label = document.createElement('label');
   label.className = 'grade';
-  label.innerHTML = `<input type="checkbox" value="${g}"><span>${gradeName(g)}</span>`;
-  label.firstChild.checked = !saved.length || saved.includes(g);
+  label.innerHTML = `<input type="checkbox" value="${r.id}"><span>${r.name}<small>${r.kanken}級</small></span>`;
   $('grades').append(label);
 }
-$('grades').addEventListener('change', e => {
-  if (!selected().length) { e.target.checked = true; return; } // 最低1学年は残す
-  write('kanji-grades', selected());
+choose(read('kanji-grades', []).join('') || '1234567');
+if (!rangeKey()) choose('1234567');
+function rangeChanged() {
+  write('kanji-grades', [...rangeKey()]);
   start();
   showRanking();
+}
+all('[data-range]').forEach(b => b.addEventListener('click', () => { choose(b.dataset.range); rangeChanged(); }));
+$('grades').addEventListener('change', e => {
+  if (!rangeKey()) { e.target.checked = true; return; } // 最低1つは残す
+  rangeChanged();
 });
 
 /* ---- 画面の切りかえ ---- */
@@ -338,7 +367,7 @@ let pos = 0;
 let hideYomi = read('kanji-hide-yomi', false); // 熟語の読みをかくす
 let level = read('kanji-show', 3); // 0: 漢字だけ 1: 音訓 2: 熟語 3: 意味 まで出す
 
-// 選んだ学年の漢字を全部まぜる。山札を配り切るまで同じ字は出ない
+// 選んだ範囲の漢字を全部まぜる。山札を配り切るまで同じ字は出ない
 function start() {
   const last = deck[pos];
   deck = shuffle(pool());
@@ -639,9 +668,9 @@ $('writePass').addEventListener('click', () => judge(false));
 $('judgeOk').addEventListener('click', () => selfJudge(true));
 $('judgeNg').addEventListener('click', () => selfJudge(false));
 
-/* ---- ランキング（ゲームと学年の組み合わせごとに上位10件） ---- */
+/* ---- ランキング（ゲームと出題範囲の組み合わせごとに上位10件） ---- */
 let rankType = 'radical';
-const rankKey = type => `${type}:${selected().join('')}`;
+const rankKey = type => `${type}:${rangeKey()}`;
 
 $('nameForm').addEventListener('submit', e => {
   e.preventDefault();
