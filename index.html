@@ -6,13 +6,15 @@
 <title>漢字かけるくん</title>
 <style>
   @font-face { font-family: "Kyokasho"; src: url("fonts/KleeOne-SemiBold.woff2") format("woff2"); font-display: block; }
+  /* 端末の書体にないことがある、めずらしい部首だけに使う */
+  @font-face { font-family: "Busyu"; src: url("fonts/KleeOne-SemiBold.woff2") format("woff2"); unicode-range: U+2E8D,U+723B,U+9E75,U+6534,U+5DDB,U+5F50,U+9B25,U+5C6E,U+9B2F; }
   :root { --ink: #22302a; --paper: #f3f6f1; --card: #fff; --line: #c9d5cb; --main: #1f6b4a; --guide: #dfa9a0; }
   * { box-sizing: border-box; }
   body {
     margin: 0; min-height: 100vh; min-height: 100dvh; padding: 16px;
     display: flex; flex-direction: column; align-items: center; gap: 16px;
     background: var(--paper); color: var(--ink);
-    font-family: "Hiragino Maru Gothic ProN", "BIZ UDPGothic", "Noto Sans JP", sans-serif;
+    font-family: "Hiragino Maru Gothic ProN", "BIZ UDPGothic", "Noto Sans JP", "Busyu", sans-serif;
   }
   h1 { margin: 0; font-size: 1.3rem; }
   fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
@@ -65,7 +67,8 @@
   #yomi div { display: grid; grid-template-columns: 3rem 1fr; gap: 14px; align-items: start; }
   #yomi dt { background: var(--main); color: #fff; border-radius: 6px; text-align: center; line-height: 2rem; }
   #yomi dd { margin: 0; display: flex; flex-wrap: wrap; gap: 0 20px; font-family: "Kyokasho", serif; font-size: 1.35rem; line-height: 2rem; }
-  #yomi #busyu { font-family: inherit; font-size: 1.1rem; }
+  #yomi #busyu, #yomi #kakusu { font-family: inherit; font-size: 1.1rem; }
+  #busyu small { font-size: .8rem; }
   .words { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 26px; }
   .words ruby { font-family: "Kyokasho", serif; font-size: 1.9rem; }
   .words rt { font-size: .5em; }
@@ -181,12 +184,13 @@
   </div>
   <fieldset id="levels">
     <label class="level"><input type="radio" name="level" value="0"><span>漢字だけ</span></label>
-    <label class="level"><input type="radio" name="level" value="1"><span>＋部首・音訓</span></label>
+    <label class="level"><input type="radio" name="level" value="1"><span>＋部首・画数・音訓</span></label>
     <label class="level"><input type="radio" name="level" value="2"><span>＋熟語</span></label>
     <label class="level"><input type="radio" name="level" value="3"><span>＋意味</span></label>
   </fieldset>
   <dl id="yomi">
     <div><dt>部首</dt><dd id="busyu"></dd></div>
+    <div><dt>画数</dt><dd id="kakusu"></dd></div>
     <div><dt>音</dt><dd id="on"></dd></div>
     <div><dt>訓</dt><dd id="kun"></dd></div>
   </dl>
@@ -276,9 +280,13 @@
 <script src="data.js"></script>
 <script src="words.js"></script>
 <script>
-const CARDS = KANJI.map(([char, grade, strokes, radical, names, words, on, kun, kanken]) => ({
-  char, grade, strokes, radical, kanken,
-  names: names.split(' ').filter(Boolean),
+const CARDS = KANJI.map(([char, grade, strokes, radical, names, words, on, kun, kanken, sources = '']) => ({
+  char, grade, kanken,
+  // 資料によって分かれる字は、「／」で区切った全部を持つ
+  strokes: strokes ? String(strokes).split('／') : [],
+  radicals: radical ? radical.split('／').map((mark, i) => ({
+    mark, names: names.split('／')[i].split(' '), source: sources.split('／')[i],
+  })) : [],
   on: on.split(' ').filter(Boolean),
   kun: kun.split(' ').filter(Boolean),
   words: words.split(' ').filter(w => WORDS[w]).map(text => {
@@ -291,16 +299,16 @@ const kanjiCards = () => pool().map(c => ({ ...c, text: c.char }));
 const GAMES = {
   radical: {
     title: '部首モード', question: '部首の名前は？（ひらがな）', inputmode: 'text',
-    cards: () => kanjiCards().filter(c => c.radical),
+    cards: () => kanjiCards().filter(c => c.radicals.length),
     // 「さんずい」を変換すると「氵」になるので、単独では漢字にならない部首は記号でも正解
-    check: (c, a) => c.names.includes(a) || (a === c.radical && /[亻刂忄扌氵灬犭礻衤飠罒艹⻌⻏⻖]/.test(a)),
-    answer: c => `${c.radical}（${c.names[0]}）`,
+    check: (c, a) => c.radicals.some(r => r.names.includes(a) || (a === r.mark && /[亻刂忄扌氵灬犭礻衤飠罒艹⻌⻏⻖]/.test(a))),
+    answer: c => c.radicals.map(r => `${r.mark}（${r.names[0]}）`).join('／'),
   },
   strokes: {
     title: '画数モード', question: '総画数は？（数字）', inputmode: 'numeric',
-    cards: () => kanjiCards().filter(c => c.strokes),
-    check: (c, a) => a === String(c.strokes),
-    answer: c => `${c.strokes}画`,
+    cards: () => kanjiCards().filter(c => c.strokes.length),
+    check: (c, a) => c.strokes.includes(a),
+    answer: c => c.strokes.map(n => `${n}画`).join('／'),
   },
   reading: {
     title: '読みモード', question: '読みは？（ひらがな）', inputmode: 'text',
@@ -430,7 +438,17 @@ function render() {
       return span;
     }));
   }
-  $('busyu').textContent = c.radical ? `${c.radical}（${c.names.join('・')}）` : '辞典によって分かれます';
+  $('busyu').replaceChildren(...c.radicals.map(r => {
+    const span = document.createElement('span');
+    span.textContent = `${r.mark}（${r.names.join('・')}）`;
+    if (r.source) {
+      const small = document.createElement('small');
+      small.textContent = r.source;
+      span.append(small);
+    }
+    return span;
+  }));
+  $('kakusu').textContent = GAMES.strokes.answer(c);
   $('words').hidden = level < 2 || !c.words.length;
   $('words').classList.toggle('meanings', level === 3);
   $('yomiTools').hidden = $('words').hidden;
