@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>漢字かけるくん</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="漢字かけるくん">
+<meta name="theme-color" content="#f3f6f1">
 <style>
   @font-face { font-family: "Kyokasho"; src: url("fonts/KleeOne-SemiBold.woff2") format("woff2"); font-display: block; }
   /* 端末の書体にないことがある、めずらしい部首だけに使う */
@@ -886,6 +891,10 @@ all('[data-rank]').forEach(b => b.addEventListener('click', () => { rankType = b
 
 start();
 show('practice');
+// アプリとして入れられるようにする（ファイルを直接開いたときは使えないので飛ばす）
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
 </script>
 </body>
 </html>
